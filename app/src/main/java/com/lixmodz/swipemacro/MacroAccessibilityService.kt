@@ -69,7 +69,6 @@ class MacroAccessibilityService : AccessibilityService() {
     fun stopPlayback() {
         playing = false
         handler.removeCallbacksAndMessages(null)
-        try { cancelGesture() } catch (_: Exception) {}
     }
 
     companion object {
