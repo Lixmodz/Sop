@@ -117,6 +117,19 @@ class MainActivity : Activity() {
             text = "ACTIVAR ACCESIBILIDAD"
             setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         })
+        root.addView(Button(this).apply {
+            text = "BOTÓN FLOTANTE · MOSTRAR / OCULTAR"
+            setOnClickListener {
+                val service = MacroAccessibilityService.instance
+                if (service == null) {
+                    Toast.makeText(this@MainActivity, "Primero activa Swipe Macro en Accesibilidad", Toast.LENGTH_LONG).show()
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                } else {
+                    service.toggleFloatingButton()
+                    Toast.makeText(this@MainActivity, "Botón flotante cambiado", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
         root.addView(text("Nota: Android requiere activar manualmente el servicio. Esta versión graba gestos dentro del área de prueba; después puede reproducirlos sobre otras apps.", 12f, Color.LTGRAY))
         setContentView(android.widget.ScrollView(this).apply { addView(root) })
     }
@@ -156,7 +169,7 @@ class MainActivity : Activity() {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             row.addView(Button(this).apply {
                 text = (if (selected == index) "✓ " else "") + item.first
-                setOnClickListener { selected = index; refreshList() }
+                setOnClickListener { selected = index; prefs.edit().putInt("selected", selected).apply(); refreshList() }
             }, LinearLayout.LayoutParams(0, -2, 1f))
             row.addView(Button(this).apply {
                 text = "BORRAR"
