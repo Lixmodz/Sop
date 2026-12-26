@@ -44,6 +44,7 @@ class MacroAccessibilityService : AccessibilityService() {
         val strokes = try { JSONArray(json) } catch (_: Exception) { return }
         if (strokes.length() == 0) return
         playing = true
+        floatingView?.text = "Ⅱ"
         playStroke(strokes, 0, speed.coerceIn(0.25f, 3f))
     }
 
@@ -52,6 +53,7 @@ class MacroAccessibilityService : AccessibilityService() {
         if (index >= strokes.length()) {
             if (loopEnabled) { playStroke(strokes, 0, speed); return }
             playing = false
+            floatingView?.text = "▶"
             return
         }
         val item = strokes.optJSONObject(index) ?: run { playStroke(strokes, index + 1, speed); return }
@@ -88,6 +90,7 @@ class MacroAccessibilityService : AccessibilityService() {
     fun stopPlayback() {
         playing = false
         handler.removeCallbacksAndMessages(null)
+        floatingView?.text = "▶"
     }
 
     fun applyFloatingSettings(sizeDp: Int, alphaPercent: Int) {
