@@ -139,7 +139,7 @@ class MacroAccessibilityService : AccessibilityService() {
                     MotionEvent.ACTION_DOWN -> {
                         downX = event.rawX; downY = event.rawY
                         startX = params.x; startY = params.y; moved = false
-                        return false
+                        return true
                     }
                     MotionEvent.ACTION_MOVE -> {
                         val dx = (event.rawX - downX).toInt()
@@ -151,9 +151,12 @@ class MacroAccessibilityService : AccessibilityService() {
                             return true
                         }
                     }
-                    MotionEvent.ACTION_UP -> if (moved) return true
+                    MotionEvent.ACTION_UP -> {
+                        if (!moved) bubble.performClick()
+                        return true
+                    }
                 }
-                return false
+                return true
             }
         })
         try {
