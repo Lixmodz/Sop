@@ -62,9 +62,11 @@ class MainActivity : Activity() {
                 recording = !recording
                 if (recording) {
                     pad.clearRecording()
+                    pad.setRecording(true)
                     status.text = "● GRABANDO… realiza los gestos dentro del área"
                     recordButton.text = "PARAR MACRO"
                 } else {
+                    pad.setRecording(false)
                     status.text = "Grabación detenida · ${pad.recordedCount()} gesto(s)"
                     recordButton.text = "GRABAR MACRO"
                     if (pad.recordedCount() > 0) askSave()
@@ -76,6 +78,7 @@ class MainActivity : Activity() {
             text = "CANCELAR GRABACIÓN"
             setOnClickListener {
                 recording = false
+                pad.setRecording(false)
                 pad.clearRecording()
                 recordButton.text = "GRABAR MACRO"
                 status.text = "Grabación descartada"
@@ -193,6 +196,8 @@ class MainActivity : Activity() {
         private var previousEnd = 0L
         private var originX = 0
         private var originY = 0
+        private var recordingEnabled = false
+        fun setRecording(enabled: Boolean) { recordingEnabled = enabled }
         init { setBackgroundColor(Color.rgb(42, 42, 42)) }
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
@@ -201,6 +206,7 @@ class MainActivity : Activity() {
             canvas.drawText("ÁREA DE GRABACIÓN · desliza o toca aquí", 12f, 22f, label)
         }
         override fun onTouchEvent(event: MotionEvent): Boolean {
+            if (!recordingEnabled) return true
             if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                 path.reset(); points = JSONArray()
                 val loc = IntArray(2); getLocationOnScreen(loc); originX = loc[0]; originY = loc[1]
