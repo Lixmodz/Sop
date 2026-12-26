@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Swipe Macro</string>
+    <string name="accessibility_description">Permite reproducir las macros de gestos que tú grabaste, cuando actives el servicio.</string>
+</resources>
