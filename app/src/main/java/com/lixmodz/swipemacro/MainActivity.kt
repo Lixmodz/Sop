@@ -143,6 +143,7 @@ class MainActivity : Activity() {
                 macros.add(name to pad.exportRecording().toString())
                 prefs.edit().putString("items", encodeMacros()).apply()
                 selected = macros.lastIndex
+                prefs.edit().putInt("selected", selected).apply()
                 refreshList()
                 status.text = "Guardada: $name"
             }.setNegativeButton("CANCELAR", null).show()
@@ -179,8 +180,9 @@ class MainActivity : Activity() {
                 setOnClickListener {
                     AlertDialog.Builder(this@MainActivity).setMessage("¿Borrar ${item.first}?")
                         .setPositiveButton("BORRAR") { _, _ ->
-                            macros.removeAt(index); selected = -1
-                            prefs.edit().putString("items", encodeMacros()).apply(); refreshList()
+                            macros.removeAt(index)
+                            selected = when { macros.isEmpty() -> -1; selected == index -> -1; selected > index -> selected - 1; else -> selected }
+                            prefs.edit().putString("items", encodeMacros()).putInt("selected", selected).apply(); refreshList()
                         }.setNegativeButton("CANCELAR", null).show()
                 }
             })
