@@ -14,6 +14,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.SeekBar
@@ -100,6 +101,47 @@ class MainActivity : Activity() {
                 override fun onStopTrackingTouch(seekBar: SeekBar?) {}
             })
         })
+        val loopCheck = CheckBox(this).apply {
+            text = "BUCLE · repetir hasta detener desde el botón flotante"
+            setTextColor(Color.WHITE)
+            isChecked = prefs.getBoolean("loop", false)
+            setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("loop", checked).apply() }
+        }
+        root.addView(loopCheck)
+        root.addView(text("Tamaño del botón flotante", 15f))
+        val sizeLabel = text("58 dp", 13f, Color.rgb(255, 205, 35))
+        root.addView(sizeLabel)
+        root.addView(SeekBar(this).apply {
+            max = 70
+            progress = prefs.getInt("bubble_size", 58) - 40
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    val value = progress + 40
+                    prefs.edit().putInt("bubble_size", value).apply()
+                    sizeLabel.text = "$value dp"
+                    MacroAccessibilityService.instance?.applyFloatingSettings(value, prefs.getInt("bubble_alpha", 85))
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        })
+        root.addView(text("Transparencia del botón flotante", 15f))
+        val alphaLabel = text("85%", 13f, Color.rgb(255, 205, 35))
+        root.addView(alphaLabel)
+        root.addView(SeekBar(this).apply {
+            max = 85
+            progress = prefs.getInt("bubble_alpha", 85) - 15
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    val value = progress + 15
+                    prefs.edit().putInt("bubble_alpha", value).apply()
+                    alphaLabel.text = "$value%"
+                    MacroAccessibilityService.instance?.applyFloatingSettings(prefs.getInt("bubble_size", 58), value)
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        })
         root.addView(text("MIS MACROS", 18f, Color.rgb(255, 205, 35)))
         macroList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(macroList)
@@ -131,7 +173,7 @@ class MainActivity : Activity() {
                 }
             }
         })
-        root.addView(text("Nota: Android requiere activar manualmente el servicio. Esta versión graba gestos dentro del área de prueba; después puede reproducirlos sobre otras apps.", 12f, Color.LTGRAY))
+        root.addView(text("Nota: Android requiere activar manualmente el servicio. Android no permite capturar los toques de otras apps como Free Fire desde una app normal. Esta versión graba en el área de prueba y reproduce con Accesibilidad.", 12f, Color.LTGRAY))
         setContentView(android.widget.ScrollView(this).apply { addView(root) })
     }
 
@@ -201,7 +243,7 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             return
         }
-        service.playMacro(macros[selected].second, speed)
+        service.playMacro(macros[selected].second, speed, prefs.getBoolean("loop", false))
         status.text = "Reproduciendo: ${macros[selected].first} · ${speed}x"
     }
 
