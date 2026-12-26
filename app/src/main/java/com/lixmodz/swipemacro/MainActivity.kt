@@ -93,6 +93,7 @@ class MainActivity : Activity() {
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     speed = (25 + progress).toFloat() / 100f
+                    prefs.edit().putFloat("speed", speed).apply()
                     speedLabel.text = String.format(java.util.Locale.US, "%.2fx", speed)
                 }
                 override fun onStartTrackingTouch(seekBar: SeekBar?) {}
@@ -155,6 +156,8 @@ class MainActivity : Activity() {
 
     private fun loadMacros() {
         macros.clear()
+        selected = prefs.getInt("selected", -1)
+        speed = prefs.getFloat("speed", 1f)
         val array = try { JSONArray(prefs.getString("items", "[]")) } catch (_: Exception) { JSONArray() }
         for (i in 0 until array.length()) {
             val item = array.optJSONObject(i) ?: continue
