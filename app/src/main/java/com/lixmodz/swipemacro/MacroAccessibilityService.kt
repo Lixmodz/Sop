@@ -3,6 +3,13 @@ package com.lixmodz.swipemacro
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.WindowManager
+import android.widget.TextView
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -15,6 +22,9 @@ import org.json.JSONObject
 class MacroAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var playing = false
+    private var floatingView: TextView? = null
+    private var floatingParams: WindowManager.LayoutParams? = null
+    private var windowManager: WindowManager? = null
 
     override fun onServiceConnected() { instance = this }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
@@ -22,6 +32,8 @@ class MacroAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         stopPlayback()
         if (instance === this) instance = null
+        try { floatingView?.let { windowManager?.removeView(it) } } catch (_: Exception) {}
+        floatingView = null
         super.onDestroy()
     }
 
@@ -69,6 +81,82 @@ class MacroAccessibilityService : AccessibilityService() {
     fun stopPlayback() {
         playing = false
         handler.removeCallbacksAndMessages(null)
+    }
+
+    fun toggleFloatingButton() {
+        if (floatingView != null) {
+            try { windowManager?.removeView(floatingView) } catch (_: Exception) {}
+            floatingView = null
+            floatingParams = null
+            return
+        }
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        val bubble = TextView(this).apply {
+            text = "▶"
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(Color.BLACK)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(255, 205, 35))
+                setStroke(2, Color.WHITE)
+            }
+            setOnClickListener { playSelectedFromStorage() }
+            setOnLongClickListener { stopPlayback(); text = "▶"; true }
+        }
+        val params = WindowManager.LayoutParams(
+            58, 58,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.START; x = 30; y = 220 }
+        bubble.setOnTouchListener(object : android.view.View.OnTouchListener {
+            private var downX = 0f
+            private var downY = 0f
+            private var startX = 0
+            private var startY = 0
+            private var moved = false
+            override fun onTouch(v: android.view.View, event: MotionEvent): Boolean {
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downX = event.rawX; downY = event.rawY
+                        startX = params.x; startY = params.y; moved = false
+                        return false
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = (event.rawX - downX).toInt()
+                        val dy = (event.rawY - downY).toInt()
+                        if (kotlin.math.abs(dx) > 8 || kotlin.math.abs(dy) > 8) moved = true
+                        if (moved) {
+                            params.x = startX + dx; params.y = startY + dy
+                            try { windowManager?.updateViewLayout(bubble, params) } catch (_: Exception) {}
+                            return true
+                        }
+                    }
+                    MotionEvent.ACTION_UP -> if (moved) return true
+                }
+                return false
+            }
+        })
+        try {
+            windowManager?.addView(bubble, params)
+            floatingView = bubble
+            floatingParams = params
+        } catch (_: Exception) {
+            floatingView = null
+            floatingParams = null
+        }
+    }
+
+    private fun playSelectedFromStorage() {
+        val prefs = getSharedPreferences("macros", MODE_PRIVATE)
+        val raw = prefs.getString("items", "[]") ?: "[]"
+        val items = try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
+        if (items.length() == 0) return
+        val index = prefs.getInt("selected", 0).coerceIn(0, items.length() - 1)
+        val macro = items.optJSONObject(index)?.optString("data") ?: return
+        val speed = prefs.getFloat("speed", 1f)
+        playMacro(macro, speed)
     }
 
     companion object {
