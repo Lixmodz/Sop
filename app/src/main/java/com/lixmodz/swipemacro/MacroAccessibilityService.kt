@@ -22,6 +22,7 @@ import org.json.JSONObject
 class MacroAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var playing = false
+    private var loopEnabled = false
     private var floatingView: TextView? = null
     private var floatingParams: WindowManager.LayoutParams? = null
     private var windowManager: WindowManager? = null
@@ -37,8 +38,9 @@ class MacroAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    fun playMacro(json: String, speed: Float) {
+    fun playMacro(json: String, speed: Float, loop: Boolean = false) {
         stopPlayback()
+        loopEnabled = loop
         val strokes = try { JSONArray(json) } catch (_: Exception) { return }
         if (strokes.length() == 0) return
         playing = true
@@ -46,7 +48,12 @@ class MacroAccessibilityService : AccessibilityService() {
     }
 
     private fun playStroke(strokes: JSONArray, index: Int, speed: Float) {
-        if (!playing || index >= strokes.length()) { playing = false; return }
+        if (!playing) return
+        if (index >= strokes.length()) {
+            if (loopEnabled) { playStroke(strokes, 0, speed); return }
+            playing = false
+            return
+        }
         val item = strokes.optJSONObject(index) ?: run { playStroke(strokes, index + 1, speed); return }
         val points = item.optJSONArray("points") ?: run { playStroke(strokes, index + 1, speed); return }
         if (points.length() == 0) { playStroke(strokes, index + 1, speed); return }
@@ -83,6 +90,17 @@ class MacroAccessibilityService : AccessibilityService() {
         handler.removeCallbacksAndMessages(null)
     }
 
+    fun applyFloatingSettings(sizeDp: Int, alphaPercent: Int) {
+        val view = floatingView ?: return
+        val size = sizeDp.coerceIn(40, 110)
+        view.alpha = alphaPercent.coerceIn(15, 100) / 100f
+        floatingParams?.let { params ->
+            params.width = (size * resources.displayMetrics.density).toInt()
+            params.height = params.width
+            try { windowManager?.updateViewLayout(view, params) } catch (_: Exception) {}
+        }
+    }
+
     fun toggleFloatingButton() {
         if (floatingView != null) {
             try { windowManager?.removeView(floatingView) } catch (_: Exception) {}
@@ -101,7 +119,7 @@ class MacroAccessibilityService : AccessibilityService() {
                 setColor(Color.rgb(255, 205, 35))
                 setStroke(2, Color.WHITE)
             }
-            setOnClickListener { playSelectedFromStorage() }
+            setOnClickListener { if (playing) { stopPlayback(); text = "▶" } else { playSelectedFromStorage(); text = "Ⅱ" } }
             setOnLongClickListener { stopPlayback(); text = "▶"; true }
         }
         val params = WindowManager.LayoutParams(
@@ -142,6 +160,8 @@ class MacroAccessibilityService : AccessibilityService() {
             windowManager?.addView(bubble, params)
             floatingView = bubble
             floatingParams = params
+            val prefs = getSharedPreferences("macros", MODE_PRIVATE)
+            applyFloatingSettings(prefs.getInt("bubble_size", 58), prefs.getInt("bubble_alpha", 85))
         } catch (_: Exception) {
             floatingView = null
             floatingParams = null
@@ -156,7 +176,8 @@ class MacroAccessibilityService : AccessibilityService() {
         val index = prefs.getInt("selected", 0).coerceIn(0, items.length() - 1)
         val macro = items.optJSONObject(index)?.optString("data") ?: return
         val speed = prefs.getFloat("speed", 1f)
-        playMacro(macro, speed)
+        val loop = prefs.getBoolean("loop", false)
+        playMacro(macro, speed, loop)
     }
 
     companion object {
